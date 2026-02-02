@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 
 from models import ReportGenerateRequest, ReportGenerateResponse
-from server import db
+from database import db
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/reports", tags=["reports"])

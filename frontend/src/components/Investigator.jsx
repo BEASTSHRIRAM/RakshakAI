@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Server, Link, MessageSquare, GitBranch, FileText, Send, Mic, Paperclip, Home, Menu, X, ChevronRight } from 'lucide-react';
+import { Plus, Server, Link, MessageSquare, GitBranch, FileText, Send, Mic, MicOff, Paperclip, Home, Menu, X, ChevronRight } from 'lucide-react';
 import { investigationOptions } from '../mock';
 import axios from 'axios';
 
@@ -24,7 +24,124 @@ const Investigator = () => {
   const [sessionId, setSessionId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [investigationType, setInvestigationType] = useState('general');
+  const [isListening, setIsListening] = useState(false);
   const messagesEndRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const finalTranscriptRef = useRef('');
+
+  // Initialize Speech Recognition
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        console.log('Speech recognition started');
+        finalTranscriptRef.current = inputValue; // Save current input value
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event) => {
+        let interimTranscript = '';
+        let finalTranscript = finalTranscriptRef.current;
+        
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript + ' ';
+            finalTranscriptRef.current = finalTranscript;
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+        
+        // Update input with final + interim
+        setInputValue(finalTranscript + interimTranscript);
+      };
+
+      recognition.onend = () => {
+        console.log('Speech recognition ended');
+        // Auto-restart if still supposed to be listening
+        if (isListening) {
+          try {
+            recognition.start();
+          } catch (e) {
+            console.log('Restart failed:', e);
+            setIsListening(false);
+          }
+        }
+      };
+
+      recognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        
+        // Handle specific error types
+        if (event.error === 'network') {
+          console.warn('Network error - speech recognition requires internet connection');
+        } else if (event.error === 'not-allowed') {
+          alert('Microphone access denied. Please allow microphone permissions.');
+          setIsListening(false);
+        } else if (event.error === 'no-speech') {
+          console.log('No speech detected, continuing...');
+          return; // Don't stop listening for no-speech errors
+        } else {
+          setIsListening(false);
+        }
+      };
+
+      recognitionRef.current = recognition;
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch (e) {
+          console.log('Cleanup error:', e);
+        }
+      }
+    };
+  }, [isListening]);
+
+  const toggleListening = async () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert('Speech recognition not supported. Please use Chrome or Edge.');
+      return;
+    }
+
+    if (isListening) {
+      // Stop listening
+      if (recognitionRef.current) {
+        setIsListening(false);
+        try {
+          recognitionRef.current.stop();
+        } catch (e) {
+          console.error('Error stopping recognition:', e);
+        }
+      }
+    } else {
+      // Request microphone permission first
+      try {
+        await navigator.mediaDevices.getUserMedia({ audio: true });
+        
+        // Start listening
+        if (recognitionRef.current) {
+          try {
+            recognitionRef.current.start();
+          } catch (e) {
+            console.error('Failed to start recognition:', e);
+            alert('Unable to start voice input. Please try again.');
+          }
+        }
+      } catch (err) {
+        console.error('Microphone permission denied:', err);
+        alert('Microphone permission denied. Please allow microphone access in your browser settings.');
+      }
+    }
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -129,11 +246,21 @@ const Investigator = () => {
 
   return (
     <div className="h-screen flex bg-black text-white overflow-hidden">
+      {/* Mobile Sidebar Overlay */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black/50 z-40 md:hidden" 
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      
       {/* Sidebar */}
       <div
         className={`${
-          sidebarOpen ? 'w-[280px]' : 'w-0'
-        } transition-all duration-300 border-r flex flex-col overflow-hidden`}
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        } ${
+          sidebarOpen ? 'w-[280px]' : 'md:w-0'
+        } fixed md:relative z-50 h-full transition-all duration-300 border-r flex flex-col overflow-hidden`}
         style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-secondary)' }}
       >
         <div className="p-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -218,8 +345,8 @@ const Investigator = () => {
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col">
         {/* Header */}
-        <div className="h-[60px] border-b px-6 flex items-center justify-between" style={{ borderColor: 'var(--border-subtle)' }}>
-          <div className="flex items-center gap-4">
+        <div className="h-[50px] md:h-[60px] border-b px-3 md:px-6 flex items-center" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="flex items-center gap-2 md:gap-4">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
               className="p-2 hover:bg-opacity-10 transition-all"
@@ -227,22 +354,19 @@ const Investigator = () => {
             >
               {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
-            <h2 className="text-lg font-semibold">Cyber Investigation Chat</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs px-3 py-1" style={{ background: 'var(--brand-hover)', color: 'var(--brand-primary)' }}>AI Active</span>
+            <h2 className="text-sm md:text-lg font-semibold truncate">Cyber Investigation</h2>
           </div>
         </div>
 
         {/* Chat Messages */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 md:space-y-6">
           {messages.map((message) => (
             <div
               key={message.id}
-              className={`flex gap-4 ${message.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
+              className={`flex gap-2 md:gap-4 ${message.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
             >
               <div
-                className="w-10 h-10 flex items-center justify-center flex-shrink-0"
+                className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center flex-shrink-0 text-xs md:text-sm"
                 style={{
                   background: message.role === 'assistant' ? 'var(--brand-primary)' : 'var(--bg-secondary)',
                   color: message.role === 'assistant' ? '#000' : 'var(--brand-primary)'
@@ -251,7 +375,7 @@ const Investigator = () => {
                 {message.role === 'assistant' ? 'AI' : 'U'}
               </div>
               <div
-                className="max-w-[70%] p-4"
+                className="max-w-[85%] md:max-w-[70%] p-3 md:p-4"
                 style={{
                   background: message.role === 'assistant' ? 'var(--bg-secondary)' : 'var(--brand-hover)',
                   border: '1px solid var(--border-subtle)',
@@ -279,9 +403,9 @@ const Investigator = () => {
             </div>
           ))}
           {loading && (
-            <div className="flex gap-4">
+            <div className="flex gap-2 md:gap-4">
               <div
-                className="w-10 h-10 flex items-center justify-center flex-shrink-0"
+                className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center flex-shrink-0 text-xs md:text-sm"
                 style={{
                   background: 'var(--brand-primary)',
                   color: '#000'
@@ -290,14 +414,14 @@ const Investigator = () => {
                 AI
               </div>
               <div
-                className="max-w-[70%] p-4"
+                className="max-w-[85%] md:max-w-[70%] p-3 md:p-4"
                 style={{
                   background: 'var(--bg-secondary)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: '0px'
                 }}
               >
-                <p className="body-medium">Analyzing...</p>
+                <p className="text-sm md:body-medium">Analyzing...</p>
               </div>
             </div>
           )}
@@ -305,10 +429,10 @@ const Investigator = () => {
         </div>
 
         {/* Input Area */}
-        <div className="p-6 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="p-3 md:p-6 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="max-w-[900px] mx-auto">
             <div
-              className="flex items-end gap-3 p-2"
+              className="flex items-end gap-1 md:gap-3 p-2"
               style={{
                 background: 'var(--bg-secondary)',
                 border: '2px solid var(--border-subtle)',
@@ -316,36 +440,49 @@ const Investigator = () => {
               }}
             >
               <button
-                className="p-3 transition-all duration-300"
+                className="p-2 md:p-3 transition-all duration-300 hidden sm:block"
                 style={{ color: 'var(--text-muted)' }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--brand-primary)')}
                 onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
               >
-                <Paperclip className="w-5 h-5" />
+                <Paperclip className="w-4 h-4 md:w-5 md:h-5" />
               </button>
               
               <textarea
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Describe your investigation query..."
-                className="flex-1 bg-transparent outline-none resize-none body-medium py-3"
-                style={{ color: 'var(--text-primary)', minHeight: '24px', maxHeight: '200px' }}
+                placeholder="Type your query..."
+                className="flex-1 bg-transparent outline-none resize-none text-sm md:body-medium py-2 md:py-3"
+                style={{ color: 'var(--text-primary)', minHeight: '24px', maxHeight: '120px' }}
                 rows={1}
               />
               
               <button
-                className="p-3 transition-all duration-300"
-                style={{ color: 'var(--text-muted)' }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--brand-primary)')}
-                onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
+                onClick={toggleListening}
+                className={`p-2 md:p-3 transition-all duration-300 flex items-center justify-center`}
+                style={{ 
+                  color: isListening ? '#ff4444' : 'var(--text-muted)',
+                  background: isListening ? 'rgba(255, 68, 68, 0.1)' : 'transparent'
+                }}
+                onMouseEnter={(e) => {
+                  if (!isListening) {
+                    e.currentTarget.style.color = 'var(--brand-primary)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!isListening) {
+                    e.currentTarget.style.color = 'var(--text-muted)';
+                  }
+                }}
+                title={isListening ? 'Stop listening (click to stop)' : 'Start voice input'}
               >
-                <Mic className="w-5 h-5" />
+                {isListening ? <MicOff className="w-4 h-4 md:w-5 md:h-5" /> : <Mic className="w-4 h-4 md:w-5 md:h-5" />}
               </button>
               
               <button
                 onClick={handleSendMessage}
-                className="p-3 transition-all duration-300"
+                className="p-2 md:p-3 transition-all duration-300"
                 style={{
                   background: 'var(--brand-primary)',
                   color: '#000',
@@ -360,10 +497,10 @@ const Investigator = () => {
                   e.currentTarget.style.transform = 'scale(1)';
                 }}
               >
-                <Send className="w-5 h-5" />
+                <Send className="w-4 h-4 md:w-5 md:h-5" />
               </button>
             </div>
-            <p className="text-xs mt-2 text-center" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-[10px] md:text-xs mt-2 text-center" style={{ color: 'var(--text-muted)' }}>
               RakshakAI can make mistakes. Verify critical information.
             </p>
           </div>

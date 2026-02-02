@@ -1,7 +1,6 @@
 from fastapi import FastAPI, APIRouter
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
@@ -10,14 +9,10 @@ from typing import List
 import uuid
 from datetime import datetime, timezone
 
+from database import db, client
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
-
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
 
 # Create the main app without a prefix
 app = FastAPI(title="RakshakAI API", version="1.0.0")
@@ -71,11 +66,13 @@ from routes.chat_routes import router as chat_router
 from routes.intelligence_routes import router as intelligence_router
 from routes.graph_routes import router as graph_router
 from routes.report_routes import router as report_router
+from routes.phishing_routes import router as phishing_router
 
 api_router.include_router(chat_router)
 api_router.include_router(intelligence_router)
 api_router.include_router(graph_router)
 api_router.include_router(report_router)
+api_router.include_router(phishing_router)
 
 # Include the router in the main app
 app.include_router(api_router)
