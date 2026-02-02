@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bot, Globe, Network, Brain, ShieldAlert, FileText, ArrowRight, Menu, X } from 'lucide-react';
+import { Bot, Globe, Network, Brain, ShieldAlert, FileText, ArrowRight, Menu, X, Github } from 'lucide-react';
 import { featuresData } from '../mock';
 
 const iconMap = {
@@ -32,12 +32,20 @@ const Landing = () => {
             <button onClick={() => navigate('/investigator')} className="body-medium transition-colors duration-300" style={{ color: 'var(--brand-primary)' }} onMouseEnter={(e) => e.target.style.color = 'var(--brand-active)'} onMouseLeave={(e) => e.target.style.color = 'var(--brand-primary)'}>Investigator Chat</button>
             <a href="#about" className="body-medium transition-colors duration-300" style={{ color: 'var(--text-muted)' }} onMouseEnter={(e) => e.target.style.color = 'var(--text-primary)'} onMouseLeave={(e) => e.target.style.color = 'var(--text-muted)'}>About</a>
             <a href="#contact" className="body-medium transition-colors duration-300" style={{ color: 'var(--text-muted)' }} onMouseEnter={(e) => e.target.style.color = 'var(--text-primary)'} onMouseLeave={(e) => e.target.style.color = 'var(--text-muted)'}>Contact</a>
+            <a href="https://github.com/BEASTSHRIRAM" target="_blank" rel="noopener noreferrer" className="transition-colors duration-300" style={{ color: 'var(--text-muted)' }} onMouseEnter={(e) => e.target.style.color = 'var(--brand-primary)'} onMouseLeave={(e) => e.target.style.color = 'var(--text-muted)'}>
+              <Github className="w-5 h-5" />
+            </a>
           </div>
 
-          {/* Mobile Menu Button */}
-          <button className="md:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          {/* Mobile Menu Button and GitHub */}
+          <div className="md:hidden flex items-center gap-4">
+            <a href="https://github.com/BEASTSHRIRAM" target="_blank" rel="noopener noreferrer" className="transition-colors duration-300" style={{ color: 'var(--text-muted)' }}>
+              <Github className="w-5 h-5" />
+            </a>
+            <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Menu */}
