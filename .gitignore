@@ -71,9 +71,21 @@ agenthub/agents/youtube/db
 **/*.tar.gz
 **/*.tar
 **/*.tgz
+**/*.tar.bz2
 *.pack
 *.deb
 *.dylib
+
+# Large training data and datasets (exceeds GitHub 100MB limit)
+phishing_data/
+training_data/*.csv
+*.csv
+!training_data/README.md
+!phishing_data/README.md
+
+# ML Models (large pickle files)
+*.pkl
+!backend/models/*.pkl
 
 # Build caches
 .cache/
